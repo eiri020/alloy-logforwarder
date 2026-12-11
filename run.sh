@@ -673,6 +673,23 @@ main() {
       "$supervisor_endpoint"
   done
 
+  if [[ "$(read_option system_log_details_enabled false)" == "true" ]]; then
+    local details_interval
+    details_interval="$(normalize_interval "$(read_option system_log_details_poll_interval 60)")"
+    log "Starting Home Assistant system log details collector: interval=${details_interval}s"
+    local details_token
+    details_token="$(read_runtime_secret SUPERVISOR_TOKEN)"
+    if [[ -z "$details_token" ]]; then
+      details_token="$(read_runtime_secret HASSIO_TOKEN)"
+    fi
+    SUPERVISOR_TOKEN="$details_token" python3 /usr/local/lib/alloy-logforwarder/system_log_details.py \
+      --loki-url "$loki_url" \
+      --host "$host_label" \
+      --site "$site_label" \
+      --environment "$environment_label" \
+      --interval "$details_interval" &
+  fi
+
   exec alloy run \
     "$alloy_config" \
     --disable-reporting \

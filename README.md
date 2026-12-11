@@ -13,6 +13,7 @@ search, filter, dashboard and alert on those logs in Grafana.
 ## Features
 
 - Collects Home Assistant Core logs through the Supervisor API.
+- Optionally collects structured Home Assistant Core system log details.
 - Supports Supervisor, Host, DNS, Audio and Multicast logs.
 - Supports add-on logs, including Mosquitto and Zigbee2MQTT presets.
 - Allows custom `.alloy` snippets for additional add-ons.

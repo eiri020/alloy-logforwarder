@@ -397,3 +397,18 @@ Add these images before publishing broader end-user documentation:
 | `docs/images/addon-log-healthy-startup.png` | Add-on log tab after healthy startup |
 | `docs/images/grafana-explore-ha-logs.png` | Grafana Explore showing forwarded logs |
 | `docs/images/grafana-dashboard-homeassistant-logs.png` | Grafana dashboard panel for Home Assistant logs |
+
+
+## Structured Home Assistant Core log details
+
+Set `system_log_details_enabled` to `true` to collect the structured Core log
+entries shown by Home Assistant. `system_log_details_poll_interval` defaults to
+60 seconds. The collector reads Home Assistant's `system_log/list` endpoint
+using the Supervisor-provided authentication.
+
+The Loki stream uses `source_type="ha-core-details"` alongside the ordinary
+Core stream. Each changed entry includes logger, source, first and last
+occurrence, count, messages, and the complete traceback available in Core.
+Integration metadata supplies the display name and documentation and issue
+links when available. `/data/system-log-details-checkpoint.json` stores
+fingerprints to skip unchanged entries between polls and app restarts.

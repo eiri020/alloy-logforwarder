@@ -13,9 +13,12 @@ RUN apk add --no-cache \
     curl \
     gcompat \
     jq \
-    libc6-compat
+    libc6-compat \
+    python3 \
+    py3-aiohttp
 
 COPY run.sh /run.sh
+COPY system_log_details.py /usr/local/lib/alloy-logforwarder/system_log_details.py
 COPY snippets/ /etc/alloy-logforwarder/snippets/
 RUN chmod a+x /run.sh
 
