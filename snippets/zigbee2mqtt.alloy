@@ -11,7 +11,12 @@ loki.process "zigbee2mqtt" {
   }
 
   stage.regex {
-    expression = `^\[(?P<z2m_timestamp>[^\]]+)\]\s+\x1b\[[0-9;]*m?(?P<level>[A-Za-z]+)\x1b\[[0-9;]*m?:\s+\t?(?P<message>.*)$`
+    expression = `(?i)^(?:\x1b\[[0-9;]*m)*\[[^\]]+\]\s+(?:\x1b\[[0-9;]*m)*(?P<raw_level>trace|debug|info|notice|warn|warning|err|error|crit|critical|fatal|alert|emerg|emergency)(?:\x1b\[[0-9;]*m)*:(?:\x1b\[[0-9;]*m)*\s+(?:\x1b\[[0-9;]*m)*(?P<message>.*)$`
+  }
+
+  stage.regex {
+    source     = "message"
+    expression = `^z2m: OTA update available for '(?P<device>[^']+)'`
   }
 
   stage.regex {
@@ -53,24 +58,23 @@ loki.process "zigbee2mqtt" {
       source_type = "__SOURCE_TYPE_LABEL__",
       environment = "__ENVIRONMENT_LABEL__",
       stream      = "__STREAM_LABEL__",
-      severity    = "info",
     }
   }
 
   stage.template {
-    source   = "level"
-    template = "{{ ToLower .Value }}"
-  }
-
-  stage.template {
-    source   = "level"
-    template = `{{ Replace .Value "warning" "warn" -1 }}`
+    source   = "severity"
+    template = `{{- $level := ToLower (default "" .raw_level) -}}
+{{- if eq $level "trace" "debug" -}}debug
+{{- else if eq $level "warn" "warning" -}}warn
+{{- else if eq $level "err" "error" -}}error
+{{- else if eq $level "crit" "critical" "fatal" "alert" "emerg" "emergency" -}}fatal
+{{- else -}}info{{- end -}}`
   }
 
   stage.labels {
     values = {
-      level         = "",
-      severity      = "level",
+      level         = "severity",
+      severity      = "",
       topic         = "",
       device        = "",
       friendly_name = "",

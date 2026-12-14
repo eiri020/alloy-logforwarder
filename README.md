@@ -20,6 +20,19 @@ search, filter, dashboard and alert on those logs in Grafana.
 - Forwards to an existing Loki endpoint.
 - Keeps parsing and label mapping configurable per source.
 
+### Log parsing
+
+Core and host timestamps can include a UTC offset. Core logger names populate
+`component`, with `integration` derived from Home Assistant and custom
+component namespaces. An explicit entity reference can populate `entity_id`.
+A traceback continuation can lack all three fields.
+
+Zigbee2MQTT accepts plain and ANSI-coloured levels. OTA availability messages
+supply `device`. Publish failures can also supply `friendly_name`, `topic` and
+`payload_type`. These values stay in the packed JSON. Routine MQTT publish
+lines are filtered before ingestion. The generic preset recognises dockerd
+level fields and SSH read/write errors. Use `severity` for filtering.
+
 ## Requirements
 
 - Home Assistant OS.
