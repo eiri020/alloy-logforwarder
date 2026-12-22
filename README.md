@@ -52,3 +52,12 @@ installation types should be treated as experimental until validated.
 
 Screenshot placeholders and the required image checklist are documented in
 [DOCS.md](DOCS.md#image-checklist).
+
+### Supervisor buffers (0.1.2)
+
+Before each poll the collector rotates a spool at 32 MiB to one previous
+generation and retains the most recent 65,536 hashes when the deduplication
+file reaches 131,072 entries. Each threshold can be exceeded by one poll.
+The spool is temporary. During extended backpressure unread lines may be
+lost on rotation, and older repeated lines can reappear after hash expiry.
+This does not change central Loki retention.

@@ -401,6 +401,19 @@ supervisor_logs_url() {
   printf 'http://supervisor/addons/%s/logs' "$slug"
 }
 
+# Bound temporary buffers between polls, never rotate the central Loki store.
+rotate_supervisor_buffers() {
+  local spool="$1" seen="$2"
+  if (( $(wc -c <"$spool") >= 33554432 )); then
+    mv -f "$spool" "$spool.1"
+    touch "$spool"
+  fi
+  if (( $(wc -c <"$seen") >= 8519680 )); then
+    tail -n 65536 "$seen" >"$seen.next"
+    mv -f "$seen.next" "$seen"
+  fi
+}
+
 start_supervisor_logs_collector() {
   local name="$1"
   local slug="$2"
@@ -433,6 +446,7 @@ start_supervisor_logs_collector() {
   (
     while true; do
       local tmp_file
+      rotate_supervisor_buffers "$output_path" "$seen_file"
       tmp_file="$(mktemp)"
 
       if curl -fsS \

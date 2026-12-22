@@ -72,15 +72,17 @@ loki.process "custom_app" {
 }
 EOF
 
-container_id="$(docker run -d -v "$tmp_dir:/data:ro" "$image_name")"
+container_id="$(docker create "$image_name")"
+docker cp "$tmp_dir/." "$container_id:/data"
+docker start "$container_id" >/dev/null
 
 for _ in 1 2 3 4 5 6 7 8 9 10; do
   logs="$(docker logs "$container_id" 2>&1)"
-  if printf '%s' "$logs" | grep -q "Rendered Alloy config" &&
-    printf '%s' "$logs" | grep -q "No generated sources configured" &&
-    printf '%s' "$logs" | grep -q "Appending Alloy snippet for custom" &&
-    printf '%s' "$logs" | grep -q "homeassistant-core.alloy" &&
-    printf '%s' "$logs" | grep -q "zigbee2mqtt.alloy" &&
+  if [[ "$logs" == *"Rendered Alloy config"* ]] &&
+    [[ "$logs" == *"No generated sources configured"* ]] &&
+    [[ "$logs" == *"Appending Alloy snippet for custom"* ]] &&
+    [[ "$logs" == *"homeassistant-core.alloy"* ]] &&
+    [[ "$logs" == *"zigbee2mqtt.alloy"* ]] &&
     printf '%s' "$logs" | grep -q "now listening for http traffic"; then
     echo "Smoke test passed: container started and emitted startup log."
     exit 0
