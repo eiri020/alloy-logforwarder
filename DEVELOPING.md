@@ -224,7 +224,7 @@ Default values:
 | `custom_alloy_config_glob` | `/config/alloy-logforwarder/*.alloy` |
 
 When `supervisor_core_logs_enabled=true`, the app periodically reads
-`/core/logs` through the Supervisor API and writes unique lines to the temporary
+`/core/logs` through the Supervisor API and writes unique lines to the configured
 spool file from `supervisor_core_logs_path`. Alloy tails that spool file and
 pushes the lines to Loki. The token is read from `SUPERVISOR_TOKEN` or
 `HASSIO_TOKEN`, including the s6 container environment file route used by Home
@@ -398,3 +398,22 @@ Validation status:
 | Docker build | Passed for `alloy-logforwarder:dev` |
 | Smoke test | Passed; container starts and writes startup log |
 | Local app store visibility | Passed; slug `alloy_logforwarder` is visible after store reload |
+
+
+### ALLOY-02 migration and replay check
+
+For a 0.1.2 upgrade, back up app options, source, spools, hashes and positions
+before replacing the container. A Supervisor backup alone may omit temporary
+files. Quiesce collectors between polls, let Alloy finish reading and verify
+delivery. Copy the contents of `/tmp/alloy-logforwarder` and `/data-alloy`
+together into `/data/alloy-logforwarder/spool` and
+`/data/alloy-logforwarder/positions` respectively. Preserve paths and ownership.
+Do not overwrite existing state. An ordinary upgrade without that copy can
+replay the Supervisor backlog. An offset records a read, not Loki acceptance.
+
+Run `python3 scripts/test-replay.py IMAGE` against a locally built image.
+The fixture uses isolated containers with a temporary volume and synthetic
+input. With `--baseline` on 0.1.2, expect 20 lines then 25. On 0.1.3,
+expect 20 then 5. This covers replacement after a checkpoint. A crash
+between append and hash update may replay a line. Identical lines within
+the hash window are treated as repeats, including legitimate repeats.

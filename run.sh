@@ -401,7 +401,23 @@ supervisor_logs_url() {
   printf 'http://supervisor/addons/%s/logs' "$slug"
 }
 
-# Bound temporary buffers between polls, never rotate the central Loki store.
+# Keep the original pathname as part of the Alloy positions key.
+prepare_storage() {
+  local root="/data/alloy-logforwarder"
+  local legacy="/tmp/alloy-logforwarder"
+  mkdir -p "$root/spool" "$root/positions"
+  chmod 700 "$root" "$root/spool" "$root/positions"
+  if [[ -L "$legacy" && "$(readlink "$legacy")" == "$root/spool" ]]; then
+    return 0
+  fi
+  if [[ -e "$legacy" || -L "$legacy" ]]; then
+    log "Unexpected existing spool at $legacy. Preserve and inspect it before migration."
+    return 1
+  fi
+  ln -s "$root/spool" "$legacy"
+}
+
+# Bound local buffers between polls, never rotate the central Loki store.
 rotate_supervisor_buffers() {
   local spool="$1" seen="$2"
   if (( $(wc -c <"$spool") >= 33554432 )); then
@@ -460,8 +476,9 @@ start_supervisor_logs_collector() {
             if grep -qxF "$digest" "$seen_file"; then
               continue
             fi
-            printf '%s\n' "$digest" >>"$seen_file"
+            # Prefer replay over suppressing a line that failed to append.
             printf '%s\n' "$line" >>"$output_path"
+            printf '%s\n' "$digest" >>"$seen_file"
           done
       else
         log "Supervisor logs request failed for ${name}; retrying in ${poll_interval}s."
@@ -610,6 +627,7 @@ main() {
 
   require_tool alloy
   require_tool jq
+  prepare_storage
 
   local loki_url
   local host_label
@@ -706,6 +724,7 @@ main() {
 
   exec alloy run \
     "$alloy_config" \
+    --storage.path=/data/alloy-logforwarder/positions \
     --disable-reporting \
     --server.http.listen-addr=127.0.0.1:12345
 }

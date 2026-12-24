@@ -17,7 +17,9 @@ rsync_args=(
   --delete
   --exclude ".devcontainer/"
   --exclude ".vscode/"
-  --exclude ".git/"
+  --exclude ".git"
+  --exclude ".env"
+  --exclude "__pycache__/"
 )
 
 if [ "$mode" = "--dry-run" ]; then
