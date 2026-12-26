@@ -421,8 +421,8 @@ prepare_storage() {
 rotate_supervisor_buffers() {
   local spool="$1" seen="$2"
   if (( $(wc -c <"$spool") >= 33554432 )); then
-    mv -f "$spool" "$spool.1"
-    touch "$spool"
+    # Stable filenames keep the Alloy cursor attached to its own generation.
+    output_path="$(mktemp "$base_path.part-XXXXXXXXXXXX")"
   fi
   if (( $(wc -c <"$seen") >= 8519680 )); then
     tail -n 65536 "$seen" >"$seen.next"
@@ -433,7 +433,9 @@ rotate_supervisor_buffers() {
 start_supervisor_logs_collector() {
   local name="$1"
   local slug="$2"
-  local output_path="$3"
+  local base_path="$3"
+  local output_path="$base_path"
+  output_path="$(python3 /usr/local/lib/alloy-logforwarder/spool.py "$base_path")"
   local poll_interval="$4"
   local endpoint="${5:-}"
   local supervisor_url
@@ -463,6 +465,9 @@ start_supervisor_logs_collector() {
     while true; do
       local tmp_file
       rotate_supervisor_buffers "$output_path" "$seen_file"
+      if [[ "$output_path" != "$base_path" ]]; then
+        python3 /usr/local/lib/alloy-logforwarder/spool.py "$base_path" "$output_path"
+      fi
       tmp_file="$(mktemp)"
 
       if curl -fsS \
@@ -614,6 +619,8 @@ EOF
 loki.write "default" {
   endpoint {
     url = "$(escape_for_alloy "$loki_url")"
+    max_backoff_period = "30s"
+    max_backoff_retries = 120
   }
 }
 EOF
@@ -650,7 +657,11 @@ main() {
   custom_alloy_config_glob="$(read_option "custom_alloy_config_glob" "/config/alloy-logforwarder/*.alloy")"
 
   log "Starting Alloy Logforwarder runtime"
-  log "Loki endpoint: ${loki_url}"
+  if [[ "${ALLOY_LOGFORWARDER_SMOKE:-}" != "1" ]]; then
+    LOKI_DESTINATION="$loki_url" python3 /usr/local/lib/alloy-logforwarder/durable_queue.py &
+    loki_url="http://127.0.0.1:3101/loki/api/v1/push"
+    curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:3101/metrics >/dev/null
+  fi
   log "Configured log_level option: ${log_level}"
   log "Base labels: host=${host_label} site=${site_label} environment=${environment_label}"
   log "Supervisor log sources enabled: ${supervisor_source_count}"

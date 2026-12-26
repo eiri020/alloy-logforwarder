@@ -1,5 +1,7 @@
 # Alloy Logforwarder
 
+[Features](#features) · [Requirements](#requirements) · [Documentation](#documentation) · [Screenshots](#screenshots) · [Supervisor buffers](#supervisor-buffers)
+
 Forward selected Home Assistant logs to a Grafana Loki endpoint.
 
 Alloy Logforwarder is a Home Assistant app for sending Home Assistant Core,
@@ -53,15 +55,19 @@ installation types should be treated as experimental until validated.
 Screenshot placeholders and the required image checklist are documented in
 [DOCS.md](DOCS.md#image-checklist).
 
-### Supervisor buffers (0.1.3)
+## Supervisor buffers
 
-Before each poll the collector rotates a spool at 32 MiB to one previous
-generation and retains the most recent 65,536 hashes when the deduplication
-file reaches 131,072 entries. Each threshold can be exceeded by one poll.
+The collector opens a new segment at 32 MiB. Alloy discovers segments every
+five seconds and resumes each filename using its own persistent offset.
+Closed parts are removed only after one hour and a saved EOF position.
+The original file stays in place. Legacy .1 files require manual reconciliation.
+The deduplication index retains 65,536 hashes when it reaches 131,072 entries.
 Default spools and line hashes live in `/data/alloy-logforwarder/spool`.
-A symlink keeps the original `/tmp/alloy-logforwarder` path in position keys.
-Alloy state lives in `/data/alloy-logforwarder/positions`. Custom paths outside
-the default tree need their own persistent storage. Protect app backups as logs
-can contain private data. During extended backpressure unread lines may be
-lost on rotation, and older repeated lines can reappear after hash expiry.
-This does not change central Loki retention.
+A symlink keeps `/tmp/alloy-logforwarder` in position keys.
+
+The app commits pushes to `/data/alloy-logforwarder/buffer.sqlite` before
+acknowledging them. The 128 MiB queue reserves 256 MiB free space. Inspect
+`http://127.0.0.1:3101/metrics` inside the app for backlog, free space and
+quarantine. Check rejected batches before changing destinations. When storage
+fills, retries are finite. Keep backups private and preserve the database,
+its WAL and the positions directory together.

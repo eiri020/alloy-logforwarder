@@ -18,11 +18,12 @@ RUN apk add --no-cache \
     py3-aiohttp
 
 COPY run.sh /run.sh
+COPY durable_queue.py spool.py /usr/local/lib/alloy-logforwarder/
 COPY system_log_details.py /usr/local/lib/alloy-logforwarder/system_log_details.py
 COPY snippets/ /etc/alloy-logforwarder/snippets/
 RUN chmod a+x /run.sh
 
 HEALTHCHECK --interval=60s --timeout=5s --start-period=20s --retries=3 \
-  CMD alloy --version >/dev/null 2>&1 || exit 1
+  CMD curl -fsS http://127.0.0.1:3101/metrics | grep -q "logqueue_worker_up 1" && alloy --version >/dev/null 2>&1 || exit 1
 
 CMD ["/run.sh"]

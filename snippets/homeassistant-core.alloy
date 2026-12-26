@@ -1,7 +1,14 @@
-loki.source.file "homeassistant_core" {
-  targets = [{
+local.file_match "homeassistant_core" {
+  path_targets = [{
     __path__ = "__SOURCE_PATH__",
+  }, {
+    __path__ = "__SOURCE_PATH__.part-*",
   }]
+  sync_period = "5s"
+}
+
+loki.source.file "homeassistant_core" {
+  targets = local.file_match.homeassistant_core.targets
   forward_to = [loki.process.homeassistant_core.receiver]
 }
 

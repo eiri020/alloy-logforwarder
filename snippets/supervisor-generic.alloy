@@ -1,7 +1,14 @@
-loki.source.file "__COMPONENT_NAME__" {
-  targets = [{
+local.file_match "__COMPONENT_NAME__" {
+  path_targets = [{
     __path__ = "__SOURCE_PATH__",
+  }, {
+    __path__ = "__SOURCE_PATH__.part-*",
   }]
+  sync_period = "5s"
+}
+
+loki.source.file "__COMPONENT_NAME__" {
+  targets = local.file_match.__COMPONENT_NAME__.targets
   forward_to = [loki.process.__COMPONENT_NAME__.receiver]
 }
 

@@ -1,7 +1,14 @@
-loki.source.file "mosquitto" {
-  targets = [{
+local.file_match "mosquitto" {
+  path_targets = [{
     __path__ = "__SOURCE_PATH__",
+  }, {
+    __path__ = "__SOURCE_PATH__.part-*",
   }]
+  sync_period = "5s"
+}
+
+loki.source.file "mosquitto" {
+  targets = local.file_match.mosquitto.targets
   forward_to = [loki.process.mosquitto.receiver]
 }
 

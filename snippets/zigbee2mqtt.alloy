@@ -1,7 +1,14 @@
-loki.source.file "zigbee2mqtt" {
-  targets = [{
+local.file_match "zigbee2mqtt" {
+  path_targets = [{
     __path__ = "__SOURCE_PATH__",
+  }, {
+    __path__ = "__SOURCE_PATH__.part-*",
   }]
+  sync_period = "5s"
+}
+
+loki.source.file "zigbee2mqtt" {
+  targets = local.file_match.zigbee2mqtt.targets
   forward_to = [loki.process.zigbee2mqtt.receiver]
 }
 
