@@ -175,20 +175,34 @@ Assistant can fetch without your local SSH keys.
 
 ## Configuration reference
 
-**For Core logs, enable the item with `slug: core` in `supervisor_log_sources`. Leave `supervisor_core_logs_enabled` off.** Keep the example paths under `/tmp/alloy-logforwarder/`. These settings are read at startup. The defaults below are from `config.yaml` for version 0.1.4.
+**For Core logs, enable the item with `slug: core` in `supervisor_log_sources`.**
+Version 0.1.5 reads only enabled items in this list for Supervisor polling.
+Keep the existing source names and spool paths. Direct file inputs and
+structured log details are independent.
 
-### Why there are two Core settings
+### Upgrading from 0.1.4 or earlier
 
-The first Supervisor collector supported Core alone. Its options remain available for older configurations. At startup the app selects **all enabled** `supervisor_log_sources` items. If there are any, they take precedence over the three legacy Core settings, even when none of the selected items is Core. The default `false` prevents an unexpected Core collector from starting when the last item is disabled.
+Before updating, back up the app and export its options privately. If any
+Supervisor item is enabled, keep the list unchanged. If all items are off
+and `supervisor_core_logs_enabled` was true, migrate the old Core collector
+**before upgrading**. Otherwise it will no longer start.
 
-| Enabled Supervisor items | Legacy switch | Supervisor logs collected |
-|---|---|---|
-| Core and Mosquitto | Either value | Core and Mosquitto once each |
-| Only Mosquitto | `true` | Only Mosquitto |
-| None or list missing | `true` | Only Core via the legacy settings |
-| None or list missing | `false` | None |
+From the repository root, convert a private copy of the complete options
+object (without a surrounding API response). Use a new output file.
 
-A request failure does not change this selection. File inputs and structured log details operate independently.
+```sh
+umask 077
+jq -e -f scripts/migrate-core.jq options-old.json > options-new.json
+```
+
+The converter removes `supervisor_core_logs_enabled`,
+`supervisor_core_logs_path` and `supervisor_core_logs_poll_interval`.
+It preserves disabled items. Where needed it appends the equivalent Core
+item with the original component name, spool path, interval and labels.
+In the old app, copy the converted list into `supervisor_log_sources`,
+turn off the old switch, save and verify reception. After the update
+verify the list and save the converted options if necessary. Keep only
+one active Core item. Never commit the exported options.
 
 ### Why paths start with /tmp
 
@@ -208,16 +222,13 @@ Only that directory is linked. The generated `/tmp/alloy-logforwarder.config.all
 | `supervisor_log_sources` | Ten disabled examples | Poll each enabled Supervisor endpoint independently. |
 | `system_log_details_enabled` | `false` | Fetch changed Core warnings and errors, counts and tracebacks as `ha-core-details`. One event can also appear in ordinary Core logs. |
 | `system_log_details_poll_interval` | `60` | Seconds between detail requests. Values 5–14 become 15. Values below 5 become 30. |
-| `supervisor_core_logs_enabled` | `false` | Allow the legacy Core collector only when no Supervisor items are enabled. |
-| `supervisor_core_logs_path` | `/tmp/alloy-logforwarder/homeassistant-core.log` | Output file for the legacy Core collector only. |
-| `supervisor_core_logs_poll_interval` | `30` | Legacy Core polling delay in seconds. Values below 5 become 30. |
 | `custom_alloy_config_glob` | `/config/alloy-logforwarder/*.alloy` | Append matching files verbatim in sorted order. Empty input restores the default pattern. Use a pattern with no matches to skip custom snippets. |
 | `sources` | `[]` | Direct file inputs. An empty list disables this route. |
 | `source_path` | `/config/home-assistant.log` | Legacy file input when the `sources` array is missing. |
-| `service_label` | `homeassistant` | Service for the legacy file and Core routes. |
-| `app_label` | `homeassistant` | Application for those two routes. |
-| `source_type_label` | `ha-core` | Source type for those two routes. |
-| `stream_label` | `events` | Stream for those two routes. |
+| `service_label` | `homeassistant` | Service for the legacy file route. |
+| `app_label` | `homeassistant` | Application for the legacy file route. |
+| `source_type_label` | `ha-core` | Source type for the legacy file route. |
+| `stream_label` | `events` | Stream for the legacy file route. |
 
 ### Fields in supervisor_log_sources
 
@@ -243,7 +254,7 @@ Use these for existing readable files under mounts such as `/config` or `/addon_
 |---|---|
 | `preset` | Choose `homeassistant`, `zigbee2mqtt`, `mosquitto` or `custom`. Explicit fields override preset defaults. |
 | `name` | Unique component name. |
-| `enabled` | In 0.1.4 the file parser treats explicit `false` as `true`. Remove an item to disable it or set `sources: []` to disable all file inputs. Supervisor items honor `false`. |
+| `enabled` | In 0.1.5 the file parser treats explicit `false` as `true`. Remove an item to disable it or set `sources: []` to disable all file inputs. Supervisor items honor `false`. |
 | `path` | Existing input file. An empty path prevents startup. Alloy waits if the file has not appeared yet. |
 | `service` | Service name in Loki. |
 | `app` | Application name in Loki. |

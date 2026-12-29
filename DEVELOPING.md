@@ -204,33 +204,13 @@ route is `supervisor_log_sources`: the collector fetches logs through the
 Supervisor API, and the selected `.alloy` snippet controls parsing, filtering
 and mapping.
 
-Default values:
+See the [configuration reference](DOCS.md#configuration-reference) for
+defaults and the [upgrade procedure](DOCS.md#upgrading-from-014-or-earlier).
+Run `./scripts/test-core-migration.sh` before updating an older installation.
+The runtime reads its Supervisor token from `SUPERVISOR_TOKEN` or
+`HASSIO_TOKEN`, including the s6 environment directory.
 
-| Option | Default |
-|---|---|
-| `loki_url` | `http://192.168.64.50:3310/loki/api/v1/push` |
-| `source_path` | `/config/home-assistant.log` |
-| `host_label` | `javastraat` |
-| `site_label` | `javastraat` |
-| `service_label` | `homeassistant` |
-| `app_label` | `homeassistant` |
-| `source_type_label` | `ha-core` |
-| `environment_label` | `prod` |
-| `stream_label` | `events` |
-| `supervisor_core_logs_enabled` | `false` |
-| `supervisor_core_logs_path` | `/tmp/alloy-logforwarder/homeassistant-core.log` |
-| `supervisor_core_logs_poll_interval` | `30` |
-| `supervisor_log_sources` | list of default disabled Supervisor sources |
-| `custom_alloy_config_glob` | `/config/alloy-logforwarder/*.alloy` |
-
-When `supervisor_core_logs_enabled=true`, the app periodically reads
-`/core/logs` through the Supervisor API and writes unique lines to the configured
-spool file from `supervisor_core_logs_path`. Alloy tails that spool file and
-pushes the lines to Loki. The token is read from `SUPERVISOR_TOKEN` or
-`HASSIO_TOKEN`, including the s6 container environment file route used by Home
-Assistant base images.
-
-New configurations should preferably use `supervisor_log_sources`. This allows
+The `supervisor_log_sources` list allows
 the same collector to fetch multiple Supervisor log sources and use a dedicated
 Alloy snippet per source:
 

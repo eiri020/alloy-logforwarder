@@ -12,6 +12,8 @@ Supervisor, system and add-on logs to Loki with consistent labels such as
 Use it when Home Assistant already shows useful logs, but you also want to
 search, filter, dashboard and alert on those logs in Grafana.
 
+**Upgrading to 0.1.5?** [Check the Core source before updating](DOCS.md#upgrading-from-014-or-earlier).
+
 ## Features
 
 - Collects Home Assistant Core logs through the Supervisor API.

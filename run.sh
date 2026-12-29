@@ -345,35 +345,9 @@ supervisor_log_sources_json() {
       | .stream = (.stream // "events")
       | .poll_interval = (.poll_interval // 30);
 
-    def legacy_core:
-      [{
-        enabled: true,
-        name: "homeassistant_core_supervisor",
-        slug: "core",
-        endpoint: "core/logs",
-        path: (.supervisor_core_logs_path // "/tmp/alloy-logforwarder/homeassistant-core.log"),
-        snippet: "/etc/alloy-logforwarder/snippets/homeassistant-core.alloy",
-        service: (.service_label // "homeassistant"),
-        app: (.app_label // "homeassistant"),
-        source_type: (.source_type_label // "ha-core"),
-        stream: (.stream_label // "events"),
-        poll_interval: (.supervisor_core_logs_poll_interval // 30)
-      }];
-
-    if has("supervisor_log_sources") and (.supervisor_log_sources | type) == "array" then
-      (.supervisor_log_sources | map(normalize) | map(select(.enabled == true))) as $configured
-      | if ($configured | length) > 0 then
-          $configured
-        elif (.supervisor_core_logs_enabled // false) == true then
-          legacy_core
-        else
-          []
-        end
-    elif (.supervisor_core_logs_enabled // false) == true then
-      legacy_core
-    else
-      []
-    end
+    (.supervisor_log_sources // [])
+    | map(normalize)
+    | map(select(.enabled == true))
   ' "$options_file"
 }
 

@@ -2,7 +2,7 @@
 name: "Alloy Logforwarder"
 description: >-
   Forward Home Assistant logs to the central Loki/Alloy logging stack.
-version: "0.1.4"
+version: "0.1.5"
 slug: "alloy_logforwarder"
 url: "https://github.com/eiri020/alloy-logforwarder/blob/main/DOCS.md"
 init: false
@@ -27,9 +27,6 @@ options:
   stream_label: "events"
   system_log_details_enabled: false
   system_log_details_poll_interval: 60
-  supervisor_core_logs_enabled: false
-  supervisor_core_logs_path: "/tmp/alloy-logforwarder/homeassistant-core.log"
-  supervisor_core_logs_poll_interval: 30
   supervisor_log_sources:
     - enabled: false
       name: "homeassistant_core"
@@ -156,9 +153,6 @@ schema:
   stream_label: str
   system_log_details_enabled: bool
   system_log_details_poll_interval: int
-  supervisor_core_logs_enabled: bool
-  supervisor_core_logs_path: str
-  supervisor_core_logs_poll_interval: int
   supervisor_log_sources:
     - enabled: bool
       name: str
