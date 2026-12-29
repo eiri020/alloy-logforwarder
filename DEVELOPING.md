@@ -220,7 +220,6 @@ supervisor_log_sources:
     name: homeassistant_core
     slug: core
     endpoint: core/logs
-    path: /tmp/alloy-logforwarder/homeassistant-core.log
     snippet: /etc/alloy-logforwarder/snippets/homeassistant-core.alloy
     service: homeassistant
     app: homeassistant
@@ -231,7 +230,6 @@ supervisor_log_sources:
     name: zigbee2mqtt
     slug: 45df7312_zigbee2mqtt
     endpoint: addons/45df7312_zigbee2mqtt/logs
-    path: /tmp/alloy-logforwarder/addons/45df7312_zigbee2mqtt.log
     snippet: /etc/alloy-logforwarder/snippets/zigbee2mqtt.alloy
     service: zigbee2mqtt
     app: zigbee2mqtt
@@ -266,7 +264,6 @@ supervisor_log_sources:
     name: mosquitto
     slug: core_mosquitto
     endpoint: addons/core_mosquitto/logs
-    path: /tmp/alloy-logforwarder/addons/core_mosquitto.log
     snippet: /etc/alloy-logforwarder/snippets/mosquitto.alloy
     service: mosquitto
     app: mosquitto

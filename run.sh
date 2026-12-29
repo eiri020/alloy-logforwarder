@@ -331,13 +331,26 @@ supervisor_log_sources_json() {
   fi
 
   jq -c '
+    # Spool names are Alloy position keys. Keep them independent of display names.
+    def spool_path:
+      "/tmp/alloy-logforwarder/" + (
+        if . == "core" then "homeassistant-core"
+        elif IN("supervisor", "host", "dns", "audio", "multicast") then "extra/" + .
+        else ({
+          "a0d7b954_ssh": "extra/advanced_ssh",
+          "5c53de3b_esphome": "extra/esphome",
+          "core_matter_server": "extra/matter_server",
+          "a0d7b954_vscode": "extra/studio_code_server"
+        }[.] // ("addons/" + .))
+        end
+      ) + ".log";
     def normalize:
       . as $source
       | .enabled = (if has("enabled") then .enabled else true end)
       | .name = (.name // .slug // "supervisor_log")
       | .slug = (.slug // "core")
       | .endpoint = (.endpoint // "")
-      | .path = (.path // (if .slug == "core" then "/tmp/alloy-logforwarder/homeassistant-core.log" else "/tmp/alloy-logforwarder/addons/" + .slug + ".log" end))
+      | .path //= (.slug | spool_path)
       | .snippet = (.snippet // (if .slug == "core" then "/etc/alloy-logforwarder/snippets/homeassistant-core.alloy" else "" end))
       | .service = (.service // .name)
       | .app = (.app // .name)

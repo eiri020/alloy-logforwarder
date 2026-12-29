@@ -221,6 +221,17 @@ turn off the old switch, save and verify reception. After the update
 verify the list and save the converted options if necessary. Keep only
 one active Core item. Never commit the exported options.
 
+### Automatic spool paths
+
+Omit `path` for Supervisor sources. The slug determines the file under
+`/tmp/alloy-logforwarder/`. Core uses `homeassistant-core.log`, system services
+use `extra/<slug>.log` and apps use `addons/<slug>.log` with four fixed exceptions.
+Advanced SSH, ESPHome, Matter Server and Studio Code Server use
+`extra/advanced_ssh.log`, `extra/esphome.log`, `extra/matter_server.log` and
+`extra/studio_code_server.log` respectively for the slugs listed in `run.sh`.
+An explicit path takes precedence. Remove it only if the resulting path is
+identical. Direct file inputs still require an input path.
+
 ### Why paths start with /tmp
 
 The Supervisor API returns lines. The collector writes new lines to a spool file that Alloy can follow and resume. Since 0.1.3 the app links `/tmp/alloy-logforwarder` to `/data/alloy-logforwarder/spool` at startup. For example, `/tmp/alloy-logforwarder/homeassistant-core.log` and `/data/alloy-logforwarder/spool/homeassistant-core.log` refer to the same file. The old path is part of the Alloy position key. Changing its spelling can cause a replay.
@@ -255,7 +266,7 @@ These fields describe ordinary sources. The details collector uses only the four
 | `name` | Unique, stable identifier for component and hash filenames. Prefer lowercase letters, digits and underscores. |
 | `slug` | Supervisor identifier, for example `core` or `core_mosquitto`. |
 | `endpoint` | Optional relative path without the leading slash. Overrides `slug`. If empty, Core uses `core/logs`, system services use `<slug>/logs` and other apps use `addons/<slug>/logs`. |
-| `path` | Unique writable spool path inside the app. Keep it under `/tmp/alloy-logforwarder/`. |
+| `path` | Optional override for the spool file. Omit for automatic paths. Keep each path unique. |
 | `snippet` | Template file for parsing and filtering. A missing file prevents startup. |
 | `service` | Service name used in queries. |
 | `app` | Application generating the lines. |
@@ -271,7 +282,7 @@ Use these for existing readable files under mounts such as `/config` or `/addon_
 |---|---|
 | `preset` | Choose `homeassistant`, `zigbee2mqtt`, `mosquitto` or `custom`. Explicit fields override preset defaults. |
 | `name` | Unique component name. |
-| `enabled` | In 0.1.6 the file parser treats explicit `false` as `true`. Remove an item to disable it or set `sources: []` to disable all file inputs. Supervisor items honor `false`. |
+| `enabled` | The file parser treats explicit `false` as `true`. Remove an item to disable it or set `sources: []` to disable all file inputs. Supervisor items honor `false`. |
 | `path` | Existing input file. An empty path prevents startup. Alloy waits if the file has not appeared yet. |
 | `service` | Service name in Loki. |
 | `app` | Application name in Loki. |
@@ -312,7 +323,6 @@ supervisor_log_sources:
     name: homeassistant_core
     slug: core
     endpoint: core/logs
-    path: /tmp/alloy-logforwarder/homeassistant-core.log
     snippet: /etc/alloy-logforwarder/snippets/homeassistant-core.alloy
     service: homeassistant
     app: homeassistant
@@ -329,7 +339,6 @@ supervisor_log_sources:
     name: mosquitto
     slug: core_mosquitto
     endpoint: addons/core_mosquitto/logs
-    path: /tmp/alloy-logforwarder/addons/core_mosquitto.log
     snippet: /etc/alloy-logforwarder/snippets/mosquitto.alloy
     service: mosquitto
     app: mosquitto
@@ -346,7 +355,6 @@ supervisor_log_sources:
     name: zigbee2mqtt
     slug: 45df7312_zigbee2mqtt
     endpoint: addons/45df7312_zigbee2mqtt/logs
-    path: /tmp/alloy-logforwarder/addons/45df7312_zigbee2mqtt.log
     snippet: /etc/alloy-logforwarder/snippets/zigbee2mqtt.alloy
     service: zigbee2mqtt
     app: zigbee2mqtt
@@ -389,7 +397,6 @@ supervisor_log_sources:
     name: my_addon
     slug: my_addon_slug
     endpoint: addons/my_addon_slug/logs
-    path: /tmp/alloy-logforwarder/addons/my_addon_slug.log
     snippet: /config/alloy-logforwarder/my-addon.alloy
     service: my-addon
     app: my-addon
