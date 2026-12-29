@@ -348,10 +348,12 @@ map:
   - type: homeassistant_config
     read_only: true
     path: /config
-  - type: all_addon_configs
+  - type: all_app_configs
     read_only: true
     path: /addon_configs
 ```
+
+Keep the explicit read-only path `/addon_configs`. The app uses this path for file presets. Omitting it would change the mount point to `/app_configs`.
 
 ## App Metadata
 

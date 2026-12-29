@@ -2,7 +2,7 @@
 name: "Alloy Logforwarder"
 description: >-
   Forward Home Assistant logs to the central Loki/Alloy logging stack.
-version: "0.1.7"
+version: "0.1.8"
 slug: "alloy_logforwarder"
 url: "https://github.com/eiri020/alloy-logforwarder/blob/main/DOCS.md"
 init: false
@@ -169,6 +169,6 @@ map:
   - type: homeassistant_config
     read_only: true
     path: /config
-  - type: all_addon_configs
+  - type: all_app_configs
     read_only: true
     path: /addon_configs
