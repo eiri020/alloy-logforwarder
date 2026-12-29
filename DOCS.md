@@ -17,7 +17,7 @@ The add-on can collect logs from:
 - DNS
 - Audio
 - Multicast
-- other Home Assistant add-ons, such as Mosquitto and Zigbee2MQTT
+- other Home Assistant apps, such as Mosquitto and Zigbee2MQTT
 
 It forwards those logs to Loki with consistent labels such as `host`, `site`,
 `service`, `app`, `source_type`, `environment`, `stream` and `severity`.
