@@ -176,9 +176,26 @@ Assistant can fetch without your local SSH keys.
 ## Configuration reference
 
 **For Core logs, enable the item with `slug: core` in `supervisor_log_sources`.**
-Version 0.1.5 reads only enabled items in this list for Supervisor polling.
-Keep the existing source names and spool paths. Direct file inputs and
-structured log details are independent.
+For structured warnings and errors, enable the separate
+[Core details item](#structured-home-assistant-core-log-details) in the same list.
+Keep the existing source names and spool paths. Direct file inputs are independent.
+
+### Upgrading to 0.1.6
+
+Back up the app and privately export the complete options object before updating.
+For installations older than 0.1.5, complete the Core migration below first.
+Convert the saved 0.1.5 options using a new output file.
+
+```sh
+umask 077
+jq -e -f scripts/migrate-details.jq options-015.json > options-016.json
+```
+
+This converts `system_log_details_enabled` and `system_log_details_poll_interval`
+into a list item, preserving the old setting and interval. An existing details
+item takes precedence. After updating, save the converted options and restart
+the app. Check the startup log for one details collector if enabled. A missing
+item leaves details off. Keep the existing checkpoint in the app data.
 
 ### Upgrading from 0.1.4 or earlier
 
@@ -219,9 +236,7 @@ Only that directory is linked. The generated `/tmp/alloy-logforwarder.config.all
 | `host_label` | `javastraat` | Host of origin. Set this for your installation. |
 | `site_label` | `javastraat` | Location shared by one or more hosts. |
 | `environment_label` | `prod` | Environment, for example production or test. |
-| `supervisor_log_sources` | Ten disabled examples | Poll each enabled Supervisor endpoint independently. |
-| `system_log_details_enabled` | `false` | Fetch changed Core warnings and errors, counts and tracebacks as `ha-core-details`. One event can also appear in ordinary Core logs. |
-| `system_log_details_poll_interval` | `60` | Seconds between detail requests. Values 5–14 become 15. Values below 5 become 30. |
+| `supervisor_log_sources` | Eleven disabled examples | Select ordinary log streams and structured Core details independently. |
 | `custom_alloy_config_glob` | `/config/alloy-logforwarder/*.alloy` | Append matching files verbatim in sorted order. Empty input restores the default pattern. Use a pattern with no matches to skip custom snippets. |
 | `sources` | `[]` | Direct file inputs. An empty list disables this route. |
 | `source_path` | `/config/home-assistant.log` | Legacy file input when the `sources` array is missing. |
@@ -231,6 +246,8 @@ Only that directory is linked. The generated `/tmp/alloy-logforwarder.config.all
 | `stream_label` | `events` | Stream for the legacy file route. |
 
 ### Fields in supervisor_log_sources
+
+These fields describe ordinary sources. The details collector uses only the four fields below under [Core details](#structured-home-assistant-core-log-details).
 
 | Field | Effect |
 |---|---|
@@ -254,7 +271,7 @@ Use these for existing readable files under mounts such as `/config` or `/addon_
 |---|---|
 | `preset` | Choose `homeassistant`, `zigbee2mqtt`, `mosquitto` or `custom`. Explicit fields override preset defaults. |
 | `name` | Unique component name. |
-| `enabled` | In 0.1.5 the file parser treats explicit `false` as `true`. Remove an item to disable it or set `sources: []` to disable all file inputs. Supervisor items honor `false`. |
+| `enabled` | In 0.1.6 the file parser treats explicit `false` as `true`. Remove an item to disable it or set `sources: []` to disable all file inputs. Supervisor items honor `false`. |
 | `path` | Existing input file. An empty path prevents startup. Alloy waits if the file has not appeared yet. |
 | `service` | Service name in Loki. |
 | `app` | Application name in Loki. |
@@ -492,10 +509,22 @@ Add these images before publishing broader end-user documentation:
 
 ## Structured Home Assistant Core log details
 
-Set `system_log_details_enabled` to `true` to collect the structured Core log
-entries shown by Home Assistant. `system_log_details_poll_interval` defaults to
-60 seconds. The collector reads Home Assistant's `system_log/list` endpoint
-using the Supervisor-provided authentication.
+Edit the existing item in `supervisor_log_sources` or append it once.
+Keep the other sources in the list.
+
+```yaml
+- enabled: true
+  name: homeassistant_core_details
+  source_type: ha-core-details
+  poll_interval: 60
+```
+
+The reserved `source_type` selects a separate WebSocket collector for
+`system_log/list`. It uses Supervisor authentication and fixed stream labels.
+It needs no slug, file path, endpoint or snippet. Only one active details
+item is allowed. The default interval is 60 seconds. Values from 5 to 14
+become 15 seconds and values below 5 become 30. A single event may appear
+in both the ordinary Core stream and its structured details.
 
 The Loki stream uses `source_type="ha-core-details"` alongside the ordinary
 Core stream. Each changed entry includes logger, source, first and last

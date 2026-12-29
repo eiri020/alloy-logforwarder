@@ -206,7 +206,7 @@ and mapping.
 
 See the [configuration reference](DOCS.md#configuration-reference) for
 defaults and the [upgrade procedure](DOCS.md#upgrading-from-014-or-earlier).
-Run `./scripts/test-core-migration.sh` before updating an older installation.
+Run `./scripts/test-core-migration.sh` and `./scripts/test-details-migration.sh` before upgrading. See [the details migration](DOCS.md#upgrading-to-016).
 The runtime reads its Supervisor token from `SUPERVISOR_TOKEN` or
 `HASSIO_TOKEN`, including the s6 environment directory.
 

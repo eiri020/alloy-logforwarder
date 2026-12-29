@@ -346,8 +346,17 @@ supervisor_log_sources_json() {
       | .poll_interval = (.poll_interval // 30);
 
     (.supervisor_log_sources // [])
-    | map(normalize)
-    | map(select(.enabled == true))
+    | map(select((has("enabled") | not) or .enabled == true))
+    | map(if .source_type == "ha-core-details" then
+            .poll_interval = (.poll_interval // 60)
+          elif .name == "homeassistant_core_details" then
+            error("homeassistant_core_details requires source_type ha-core-details")
+          elif (.slug // "") == "" then
+            error("Supervisor log sources require a slug")
+          else normalize end)
+    | if (map(select(.source_type == "ha-core-details")) | length) > 1 then
+        error("Only one active ha-core-details collector is allowed")
+      else . end
   ' "$options_file"
 }
 
@@ -618,6 +627,7 @@ main() {
   local sources_json
   local supervisor_sources_json
   local supervisor_source_count
+  local details_interval
   local custom_alloy_config_glob
 
   loki_url="$(read_option "loki_url" "http://192.168.64.50:3310/loki/api/v1/push")"
@@ -627,6 +637,9 @@ main() {
   log_level="$(normalize_log_level "$(read_option "log_level" "info")")"
   sources_json="$(source_rows_json "/data/options.json")"
   supervisor_sources_json="$(supervisor_log_sources_json "/data/options.json")"
+  # The WebSocket collector owns its checkpoint and never tails a spool.
+  details_interval="$(jq -r '.[] | select(.source_type == "ha-core-details") | .poll_interval' <<<"$supervisor_sources_json")"
+  supervisor_sources_json="$(jq -c 'map(select(.source_type != "ha-core-details"))' <<<"$supervisor_sources_json")"
   supervisor_source_count="$(jq 'length' <<<"$supervisor_sources_json")"
   custom_alloy_config_glob="$(read_option "custom_alloy_config_glob" "/config/alloy-logforwarder/*.alloy")"
 
@@ -690,9 +703,11 @@ main() {
       "$supervisor_endpoint"
   done
 
-  if [[ "$(read_option system_log_details_enabled false)" == "true" ]]; then
-    local details_interval
-    details_interval="$(normalize_interval "$(read_option system_log_details_poll_interval 60)")"
+  if [[ -n "$details_interval" ]]; then
+    details_interval="$(normalize_interval "$details_interval")"
+    if (( details_interval < 15 )); then
+      details_interval=15
+    fi
     log "Starting Home Assistant system log details collector: interval=${details_interval}s"
     local details_token
     details_token="$(read_runtime_secret SUPERVISOR_TOKEN)"
