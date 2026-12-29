@@ -46,6 +46,7 @@ installation types should be treated as experimental until validated.
 
 ## Documentation
 
+- [Configuration reference](DOCS.md#configuration-reference) covers all options, Core selection and persistent storage under the original spool paths.
 - User documentation: [DOCS.md](DOCS.md)
 - Developer documentation: [DEVELOPING.md](DEVELOPING.md)
 - Changelog: add `CHANGELOG.md` before publishing releases.

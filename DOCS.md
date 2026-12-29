@@ -173,6 +173,83 @@ Assistant can fetch without your local SSH keys.
 
 ![add-on store with Alloy Logforwarder visible](docs/images/addon-store-alloy-logforwarder.png)
 
+## Configuration reference
+
+**For Core logs, enable the item with `slug: core` in `supervisor_log_sources`. Leave `supervisor_core_logs_enabled` off.** Keep the example paths under `/tmp/alloy-logforwarder/`. These settings are read at startup. The defaults below are from `config.yaml` for version 0.1.4.
+
+### Why there are two Core settings
+
+The first Supervisor collector supported Core alone. Its options remain available for older configurations. At startup the app selects **all enabled** `supervisor_log_sources` items. If there are any, they take precedence over the three legacy Core settings, even when none of the selected items is Core. The default `false` prevents an unexpected Core collector from starting when the last item is disabled.
+
+| Enabled Supervisor items | Legacy switch | Supervisor logs collected |
+|---|---|---|
+| Core and Mosquitto | Either value | Core and Mosquitto once each |
+| Only Mosquitto | `true` | Only Mosquitto |
+| None or list missing | `true` | Only Core via the legacy settings |
+| None or list missing | `false` | None |
+
+A request failure does not change this selection. File inputs and structured log details operate independently.
+
+### Why paths start with /tmp
+
+The Supervisor API returns lines. The collector writes new lines to a spool file that Alloy can follow and resume. Since 0.1.3 the app links `/tmp/alloy-logforwarder` to `/data/alloy-logforwarder/spool` at startup. For example, `/tmp/alloy-logforwarder/homeassistant-core.log` and `/data/alloy-logforwarder/spool/homeassistant-core.log` refer to the same file. The old path is part of the Alloy position key. Changing its spelling can cause a replay.
+
+Only that directory is linked. The generated `/tmp/alloy-logforwarder.config.alloy` is temporary. Keep the spool, line hashes, `/data/alloy-logforwarder/positions/` and the outgoing queue at `/data/alloy-logforwarder/buffer.sqlite` together when restoring app data. See [Supervisor buffers](README.md#supervisor-buffers) for rotation and queue limits.
+
+### Top-level options
+
+| Option | Default | Effect |
+|---|---|---|
+| `loki_url` | `http://loki.example.local:3100/loki/api/v1/push` | Replace this example with your Loki push URL. The local queue delivers batches to it. |
+| `log_level` | `info` | Alloy diagnostics. Choose `trace`, `debug`, `info`, `warn` or `error`. This does not filter source events. |
+| `host_label` | `javastraat` | Host of origin. Set this for your installation. |
+| `site_label` | `javastraat` | Location shared by one or more hosts. |
+| `environment_label` | `prod` | Environment, for example production or test. |
+| `supervisor_log_sources` | Ten disabled examples | Poll each enabled Supervisor endpoint independently. |
+| `system_log_details_enabled` | `false` | Fetch changed Core warnings and errors, counts and tracebacks as `ha-core-details`. One event can also appear in ordinary Core logs. |
+| `system_log_details_poll_interval` | `60` | Seconds between detail requests. Values 5–14 become 15. Values below 5 become 30. |
+| `supervisor_core_logs_enabled` | `false` | Allow the legacy Core collector only when no Supervisor items are enabled. |
+| `supervisor_core_logs_path` | `/tmp/alloy-logforwarder/homeassistant-core.log` | Output file for the legacy Core collector only. |
+| `supervisor_core_logs_poll_interval` | `30` | Legacy Core polling delay in seconds. Values below 5 become 30. |
+| `custom_alloy_config_glob` | `/config/alloy-logforwarder/*.alloy` | Append matching files verbatim in sorted order. Empty input restores the default pattern. Use a pattern with no matches to skip custom snippets. |
+| `sources` | `[]` | Direct file inputs. An empty list disables this route. |
+| `source_path` | `/config/home-assistant.log` | Legacy file input when the `sources` array is missing. |
+| `service_label` | `homeassistant` | Service for the legacy file and Core routes. |
+| `app_label` | `homeassistant` | Application for those two routes. |
+| `source_type_label` | `ha-core` | Source type for those two routes. |
+| `stream_label` | `events` | Stream for those two routes. |
+
+### Fields in supervisor_log_sources
+
+| Field | Effect |
+|---|---|
+| `enabled` | Activate this item. All examples start disabled. |
+| `name` | Unique, stable identifier for component and hash filenames. Prefer lowercase letters, digits and underscores. |
+| `slug` | Supervisor identifier, for example `core` or `core_mosquitto`. |
+| `endpoint` | Optional relative path without the leading slash. Overrides `slug`. If empty, Core uses `core/logs`, system services use `<slug>/logs` and other apps use `addons/<slug>/logs`. |
+| `path` | Unique writable spool path inside the app. Keep it under `/tmp/alloy-logforwarder/`. |
+| `snippet` | Template file for parsing and filtering. A missing file prevents startup. |
+| `service` | Service name used in queries. |
+| `app` | Application generating the lines. |
+| `source_type` | Log category used in dashboards. |
+| `stream` | Stream name, usually `events`. |
+| `poll_interval` | Optional delay in seconds after each request. Defaults to 30. Values below 5 become 30. Shorter delays increase polling work. |
+
+### Fields in sources
+
+Use these for existing readable files under mounts such as `/config` or `/addon_configs`. Avoid collecting the same logs via both a file and Supervisor.
+
+| Field | Effect |
+|---|---|
+| `preset` | Choose `homeassistant`, `zigbee2mqtt`, `mosquitto` or `custom`. Explicit fields override preset defaults. |
+| `name` | Unique component name. |
+| `enabled` | In 0.1.4 the file parser treats explicit `false` as `true`. Remove an item to disable it or set `sources: []` to disable all file inputs. Supervisor items honor `false`. |
+| `path` | Existing input file. An empty path prevents startup. Alloy waits if the file has not appeared yet. |
+| `service` | Service name in Loki. |
+| `app` | Application name in Loki. |
+| `source_type` | Source category, for example `ha-core`. |
+| `stream` | Stream name, usually `events`. |
+
 ## Basic Configuration
 
 At minimum, configure `loki_url` and the instance labels.
@@ -196,6 +273,8 @@ Loki URL and the main labels. Hide or crop anything sensitive.
 
 Log sources are configured under `supervisor_log_sources`. A source is active
 when `enabled` is set to `true`.
+
+The examples below each show one item. Keep all desired items together in one list when editing the configuration.
 
 Example for Home Assistant Core:
 
@@ -265,6 +344,7 @@ least Home Assistant Core and one add-on source enabled.
 | Multicast | `multicast/logs` | `supervisor-generic.alloy` |
 | Mosquitto | `addons/core_mosquitto/logs` | `mosquitto.alloy` |
 | Zigbee2MQTT | `addons/45df7312_zigbee2mqtt/logs` | `zigbee2mqtt.alloy` |
+| Advanced SSH | `addons/a0d7b954_ssh/logs` | `supervisor-generic.alloy` |
 | Alloy Logforwarder | `addons/local_alloy_logforwarder/logs` | `supervisor-generic.alloy` |
 
 The exact add-on slug can differ when you use a different add-on repository.
