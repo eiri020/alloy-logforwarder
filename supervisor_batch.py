@@ -18,6 +18,20 @@ LOG_ACCESS = re.compile(
     rb"(/[^ ]+) access from local_alloy_logforwarder\r?"
 )
 
+# /host/logs omits journal PRIORITY. Never infer a level from arbitrary
+# message text or the default "info" label assigned later by Alloy.
+HOST_ROUTINE = re.compile(
+    rb"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?"
+    rb" [^\s]+ (?:"
+    rb'(?:dockerd|containerd)(?:\[\d+\])?: time="[^"\r\n]+" level=(?:info|debug|trace)'
+    rb"|NetworkManager(?:\[\d+\])?: <(?:info|debug|trace)>"
+    rb")(?:\s|$)"
+)
+HOST_PROBLEM = re.compile(
+    rb"\b(?:warn(?:ing)?|err(?:or)?|fail(?:ed|ure)?|fatal|critical|panic|"
+    rb"denied|timeout|timed out|unreachable|exception|traceback)\b", re.I
+)
+
 MAX_KEYS = 4096
 MAX_BYTES = 1024 * 1024
 
@@ -38,13 +52,15 @@ def append_batch(pending, spool, index):
     index.flush()
 
 
-def collect(lines, spool, index, *, supervisor=False):
+def collect(lines, spool, index, *, supervisor=False, host=False):
     pending = {}
     size = 0
     for raw in lines:
         # Match Bash read -r on the newline-terminated output of awk.
         line = raw.removesuffix(b'\n').replace(b'\0', b'')
         if not line:
+            continue
+        if host and HOST_ROUTINE.match(line) and not HOST_PROBLEM.search(line):
             continue
         if supervisor:
             access = LOG_ACCESS.fullmatch(line)
@@ -66,4 +82,5 @@ def collect(lines, spool, index, *, supervisor=False):
 if __name__ == '__main__':
     with open(sys.argv[1], 'ab') as output, open(sys.argv[2], 'a+b') as hashes:
         supervisor = sys.argv[3:] == ['supervisor', 'http://supervisor/supervisor/logs']
-        collect(sys.stdin.buffer, output, hashes, supervisor=supervisor)
+        host = sys.argv[3:] == ['host', 'http://supervisor/host/logs']
+        collect(sys.stdin.buffer, output, hashes, supervisor=supervisor, host=host)

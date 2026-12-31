@@ -71,6 +71,13 @@ These messages confirm authorization only. Request failures, warnings,
 other callers, unfamiliar paths, WebSocket events and the retrieved logs
 remain visible. Polling intervals are unchanged.
 
+Only the host collector reading `/host/logs` skips routine records with an
+explicit info, debug or trace level in Docker, containerd or NetworkManager
+headers. Messages with recognized problem indicators pass through. The
+Supervisor text export omits journal priority, so unclassified messages
+and continuation lines stay visible even when Alloy labels them as info.
+The journal on the host remains available for full incident timelines.
+
 Each source checks up to 4,096 distinct lines or 1 MiB per batch, whichever
 comes first. A single longer line stays intact. The collector scans the saved
 hashes once per batch and appends new lines in order. A failure between

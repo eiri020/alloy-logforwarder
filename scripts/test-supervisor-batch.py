@@ -89,6 +89,32 @@ class Collector(unittest.TestCase):
             self.assertEqual(out.read_bytes(), b'\n'.join(expected)+b'\n')
             self.assertEqual(index.read_bytes(), hashes(expected))
 
+    def test_host_levels(self):
+        prefix = b'2026-12-29 12:35:07.686+01:00 javastraat '
+        docker = prefix + b'dockerd[697]: time="2026-12-29T12:35:07.683+01:00" level='
+        net = prefix + b'NetworkManager[74]: '
+        drop = [docker+b'info msg="ready"', docker+b'debug msg="start"',
+                docker.replace(b'dockerd', b'containerd')+b'trace msg="ok"',
+                net+b'<info>  [123] carrier up']
+        keep = [docker+b'error msg="healthcheck failed"', b'    at line 42',
+                b'level=info in a stack trace', b'Caused by: connection lost',
+                docker+b'warning msg="retry"', docker+b'fatal', docker+b'notice',
+                docker+b'unknown', docker+b'info msg="connection failed"',
+                prefix+b'kernel: veth disabled', prefix+b'bluetoothd[2]: no level',
+                net+b'<warn> link down', net+b'<info> connection timed out',
+                prefix+b'systemd[1]: example level=info', b'unstructured text']
+        raw = b'\n'.join(drop + keep) + b'\n'
+        for slug, path, expected in [('host', 'host', keep), ('host', 'dns', drop+keep),
+                                     ('dns', 'host', drop+keep),
+                                     ('supervisor', 'supervisor', drop+keep)]:
+            out = self.output.with_suffix('.'+slug+path)
+            index = out.with_suffix(out.suffix+'.idx')
+            for _ in range(2):
+                subprocess.run([sys.executable, ROOT/'supervisor_batch.py', out, index,
+                                slug, f'http://supervisor/{path}/logs'], input=raw, check=True)
+            self.assertEqual(out.read_bytes(), b'\n'.join(expected)+b'\n')
+            self.assertEqual(index.read_bytes(), hashes(expected))
+
     def test_rotation(self):
         self.index.write_bytes(hashes([b'old']*65536 + [b'recent']*65536))
         with self.output.open('wb') as f:
