@@ -18,7 +18,7 @@ RUN apk add --no-cache \
     py3-aiohttp
 
 COPY run.sh /run.sh
-COPY durable_queue.py spool.py /usr/local/lib/alloy-logforwarder/
+COPY durable_queue.py spool.py supervisor_batch.py /usr/local/lib/alloy-logforwarder/
 COPY system_log_details.py /usr/local/lib/alloy-logforwarder/system_log_details.py
 COPY snippets/ /etc/alloy-logforwarder/snippets/
 RUN chmod a+x /run.sh

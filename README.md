@@ -64,6 +64,10 @@ The collector opens a new segment at 32 MiB. Alloy discovers segments every
 five seconds and resumes each filename using its own persistent offset.
 Closed parts are removed only after one hour and a saved EOF position.
 The original file stays in place. Legacy .1 files require manual reconciliation.
+Each source checks up to 4,096 distinct lines or 1 MiB per batch, whichever
+comes first. A single longer line stays intact. The collector scans the saved
+hashes once per batch and appends new lines in order. A failure between
+writing a line and saving its hash can replay that line on the next poll.
 The deduplication index retains 65,536 hashes when it reaches 131,072 entries.
 Default spools and line hashes live in `/data/alloy-logforwarder/spool`.
 A symlink keeps `/tmp/alloy-logforwarder` in position keys.
@@ -74,3 +78,21 @@ acknowledging them. The 128 MiB queue reserves 256 MiB free space. Inspect
 quarantine. Check rejected batches before changing destinations. When storage
 fills, retries are finite. Keep backups private and preserve the database,
 its WAL and the positions directory together.
+
+## Offline Supervisor regression checks
+
+Run `python3 scripts/test-supervisor-batch.py` from the app directory. For
+a comparison use a disposable Linux container with the app tools and Python
+3.11 or newer. Supply the previous collector script from a trusted checkout.
+The comparison executes the processing section of that script.
+
+```sh
+python3 scripts/compare-supervisor.py /test/old.sh
+python3 scripts/compare-supervisor.py run.sh
+```
+
+Each run uses 13 synthetic source snapshots and 100,000 saved hashes per
+source. It verifies the complete spool and index against the same expected
+output. CPU time covers processing children, wall time includes fixture
+creation, and peak RSS is the largest child process. Measure whole-app
+memory and CPU separately under normal load.

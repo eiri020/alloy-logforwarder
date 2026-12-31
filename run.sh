@@ -469,18 +469,10 @@ start_supervisor_logs_collector() {
       if curl -fsS \
         -H "Authorization: Bearer ${supervisor_token}" \
         "$supervisor_url" >"$tmp_file"; then
-        awk '{ gsub(/\033\[[0-9;]*[A-Za-z]/, ""); print }' "$tmp_file" |
-          while IFS= read -r line; do
-            local digest
-            [[ -z "$line" ]] && continue
-            digest="$(printf '%s' "$line" | sha256sum | awk '{print $1}')"
-            if grep -qxF "$digest" "$seen_file"; then
-              continue
-            fi
-            # Prefer replay over suppressing a line that failed to append.
-            printf '%s\n' "$line" >>"$output_path"
-            printf '%s\n' "$digest" >>"$seen_file"
-          done
+        if ! awk '{ gsub(/\033\[[0-9;]*[A-Za-z]/, ""); print }' "$tmp_file" |
+          python3 /usr/local/lib/alloy-logforwarder/supervisor_batch.py "$output_path" "$seen_file"; then
+          log "Supervisor batch failed for ${name}; retrying in ${poll_interval}s."
+        fi
       else
         log "Supervisor logs request failed for ${name}; retrying in ${poll_interval}s."
       fi
@@ -670,7 +662,7 @@ main() {
   if [[ "$supervisor_source_count" -gt 0 ]]; then
     require_tool curl
     require_tool awk
-    require_tool sha256sum
+    require_tool python3
   fi
 
   local alloy_config
