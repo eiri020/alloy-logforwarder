@@ -470,7 +470,7 @@ start_supervisor_logs_collector() {
         -H "Authorization: Bearer ${supervisor_token}" \
         "$supervisor_url" >"$tmp_file"; then
         if ! awk '{ gsub(/\033\[[0-9;]*[A-Za-z]/, ""); print }' "$tmp_file" |
-          python3 /usr/local/lib/alloy-logforwarder/supervisor_batch.py "$output_path" "$seen_file"; then
+          python3 /usr/local/lib/alloy-logforwarder/supervisor_batch.py "$output_path" "$seen_file" "$slug" "$supervisor_url"; then
           log "Supervisor batch failed for ${name}; retrying in ${poll_interval}s."
         fi
       else

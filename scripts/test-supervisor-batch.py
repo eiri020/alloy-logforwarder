@@ -58,6 +58,27 @@ class Collector(unittest.TestCase):
         batch.collect([b'x'], out, seen)
         self.assertEqual(out.getvalue(), b'x\nx\n')
 
+    def test_dns_access(self):
+        target = (b'2026-12-31 16:08:17.812+01:00 INFO (MainThread) '
+                  b'[supervisor.api.middleware.security] /dns/logs access from local_alloy_logforwarder')
+        keep = [target.replace(old, new) for old, new in [
+            (b'INFO', b'WARNING'), (b'INFO', b'ERROR'), (b'INFO', b'DEBUG'),
+            (b'security', b'other'), (b'/dns/', b'/host/'), (b'/dns/', b'/supervisor/'),
+            (b'local_alloy_logforwarder', b'other'), (b'INFO', b'INFO:')]]
+        keep.extend([target+b'_other', target+b' failed', b'prefix '+target])
+        drop = [target, target.replace(b'16:08:17.812+01:00', b'00:00:00Z')]
+        raw = b'\n'.join(drop + keep + drop) + b'\n'
+        for slug, path, expected in [('dns', 'dns', drop+keep),
+                                     ('supervisor', 'dns', drop+keep),
+                                     ('supervisor', 'supervisor', keep)]:
+            out = self.output.with_suffix('.'+slug+path)
+            index = out.with_suffix(out.suffix+'.idx')
+            for _ in range(3):
+                subprocess.run([sys.executable, ROOT/'supervisor_batch.py', out, index,
+                                slug, f'http://supervisor/{path}/logs'], input=raw, check=True)
+            self.assertEqual(out.read_bytes(), b'\n'.join(expected)+b'\n')
+            self.assertEqual(index.read_bytes(), hashes(expected))
+
     def test_rotation(self):
         self.index.write_bytes(hashes([b'old']*65536 + [b'recent']*65536))
         with self.output.open('wb') as f:
