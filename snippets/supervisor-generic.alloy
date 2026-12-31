@@ -67,5 +67,9 @@ loki.process "__COMPONENT_NAME__" {
     ingest_timestamp = false
   }
 
+  stage.drop {
+    expression = ".*\\[supervisor\\.api\\.middleware\\.security\\] /supervisor/logs access from local_alloy_logforwarder.*"
+  }
+
   forward_to = [loki.write.default.receiver]
 }
