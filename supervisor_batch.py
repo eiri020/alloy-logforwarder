@@ -3,10 +3,19 @@ import hashlib
 import re
 import sys
 
-DNS_ACCESS = re.compile(
+# Exact paths observed on Javastraat. Never infer permission from a suffix.
+LOG_PATHS = frozenset({
+    b"/core/logs", b"/supervisor/logs", b"/host/logs", b"/dns/logs",
+    b"/audio/logs", b"/multicast/logs",
+    b"/addons/45df7312_zigbee2mqtt/logs", b"/addons/core_mosquitto/logs",
+    b"/addons/local_alloy_logforwarder/logs", b"/addons/a0d7b954_ssh/logs",
+    b"/addons/5c53de3b_esphome/logs", b"/addons/core_matter_server/logs",
+    b"/addons/a0d7b954_vscode/logs",
+})
+LOG_ACCESS = re.compile(
     rb"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?"
     rb" INFO (?:\([^()\r\n]+\) )?\[supervisor\.api\.middleware\.security\] "
-    rb"/dns/logs access from local_alloy_logforwarder\r?"
+    rb"(/[^ ]+) access from local_alloy_logforwarder\r?"
 )
 
 MAX_KEYS = 4096
@@ -35,8 +44,12 @@ def collect(lines, spool, index, *, supervisor=False):
     for raw in lines:
         # Match Bash read -r on the newline-terminated output of awk.
         line = raw.removesuffix(b'\n').replace(b'\0', b'')
-        if not line or (supervisor and DNS_ACCESS.fullmatch(line)):
+        if not line:
             continue
+        if supervisor:
+            access = LOG_ACCESS.fullmatch(line)
+            if access and access[1] in LOG_PATHS:
+                continue
         key = hashlib.sha256(line).hexdigest().encode('ascii') + b'\n'
         if key in pending:
             continue

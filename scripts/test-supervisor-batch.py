@@ -58,15 +58,25 @@ class Collector(unittest.TestCase):
         batch.collect([b'x'], out, seen)
         self.assertEqual(out.getvalue(), b'x\nx\n')
 
-    def test_dns_access(self):
+    def test_supervisor_log_access(self):
         target = (b'2026-12-31 16:08:17.812+01:00 INFO (MainThread) '
                   b'[supervisor.api.middleware.security] /dns/logs access from local_alloy_logforwarder')
         keep = [target.replace(old, new) for old, new in [
             (b'INFO', b'WARNING'), (b'INFO', b'ERROR'), (b'INFO', b'DEBUG'),
-            (b'security', b'other'), (b'/dns/', b'/host/'), (b'/dns/', b'/supervisor/'),
+            (b'security', b'other'), (b'/dns/', b'/other/'), (b'/dns/', b'/addons/new/'),
+            (b'access from', b'no role for'), (b'/dns/logs', b'/dns/logs?x=1'),
             (b'local_alloy_logforwarder', b'other'), (b'INFO', b'INFO:')]]
         keep.extend([target+b'_other', target+b' failed', b'prefix '+target])
         drop = [target, target.replace(b'16:08:17.812+01:00', b'00:00:00Z')]
+        for path in ('core', 'host', 'audio', 'multicast', 'supervisor',
+                     'addons/45df7312_zigbee2mqtt', 'addons/core_mosquitto',
+                     'addons/local_alloy_logforwarder', 'addons/a0d7b954_ssh',
+                     'addons/5c53de3b_esphome', 'addons/core_matter_server',
+                     'addons/a0d7b954_vscode'):
+            entry = target.replace(b'/dns/', b'/' + path.encode() + b'/')
+            drop.append(entry)
+            keep.extend(entry.replace(b'INFO', level) for level in (b'WARNING', b'ERROR'))
+        keep.append(target.replace(b'middleware.security] /dns/logs', b'proxy] WebSocket'))
         raw = b'\n'.join(drop + keep + drop) + b'\n'
         for slug, path, expected in [('dns', 'dns', drop+keep),
                                      ('supervisor', 'dns', drop+keep),

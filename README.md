@@ -64,10 +64,12 @@ The collector opens a new segment at 32 MiB. Alloy discovers segments every
 five seconds and resumes each filename using its own persistent offset.
 Closed parts are removed only after one hour and a saved EOF position.
 The original file stays in place. Legacy .1 files require manual reconciliation.
-Before hashing, the Supervisor collector skips the exact INFO message
-`/dns/logs access from local_alloy_logforwarder` from
-`supervisor.api.middleware.security`. The DNS collector and polling
-intervals are unchanged.
+Before hashing, the Supervisor collector skips exact INFO access messages
+from `supervisor.api.middleware.security` for `local_alloy_logforwarder`
+on the 13 log paths listed in [LOG_PATHS](supervisor_batch.py).
+These messages confirm authorization only. Request failures, warnings,
+other callers, unfamiliar paths, WebSocket events and the retrieved logs
+remain visible. Polling intervals are unchanged.
 
 Each source checks up to 4,096 distinct lines or 1 MiB per batch, whichever
 comes first. A single longer line stays intact. The collector scans the saved
